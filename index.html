@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e13">
+<title>Mi Viaje Eléctrico</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tablero de instrumentos, preciso y calmo; habla poco y en grande.
+   IDEA: el cluster digital del EV3: un velocímetro circular con la marca del límite.
+   PICTURE: el anillo del velocímetro, enorme, que se vuelve rojo al pasar el límite.
+   COLOUR and TYPE: blanco/grafito, azul eléctrico, bermellón para alertas; Barlow Condensed para cifras, Barlow para texto.
+   LAYOUT: una columna de celular, barra de pestañas abajo; el velocímetro manda en el modo viaje. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b0e13);--ink:light-dark(#10141a,#eef1f5);--mute:light-dark(#5b6572,#9aa4b2);
+--card:light-dark(#f2f4f7,#151a22);--line:light-dark(#dde1e7,#262d38);--acc:light-dark(#1f4fd8,#6d8dff);
+--accInk:light-dark(#ffffff,#0b0e13);--hot:light-dark(#e8401a,#ff6a3d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;
+padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(76px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h1{font-size:22px;font-weight:600}h2{font-size:32px;font-weight:700;text-wrap:balance}h3{font-size:20px;font-weight:600}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px max(4vw,16px);border-bottom:1px solid var(--line)}
+.top small{color:var(--mute);font-size:14px}
+main{max-width:640px;margin:0 auto;padding:18px max(4vw,16px)}
+section[hidden],div[hidden]{display:none!important}
+.lead{color:var(--mute);margin:6px 0 18px}
+label.f{display:block;margin:14px 0 6px;font-weight:600;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{flex:1 1 0;min-width:56px}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:48px;padding:0 16px;border-radius:12px;border:1px solid var(--line);
+background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+button.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc);width:100%;font-size:19px;min-height:56px;margin-top:22px}
+button.hot{background:var(--hot);border-color:var(--hot);color:#fff}
+button.ghost{background:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{font:16px Barlow,sans-serif;width:100%;min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gauge{position:relative;width:min(88vw,380px);aspect-ratio:1;margin:4px auto 0}
+.gauge svg{position:absolute;inset:0;width:100%;height:100%}
+.gauge .in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.speed{font-size:clamp(84px,30vw,132px);font-weight:700;font-variant-numeric:tabular-nums;line-height:.9}
+.unit{color:var(--mute);font-size:16px}
+.lim{display:inline-block;margin-top:10px;border:4px solid var(--hot);border-radius:50%;width:54px;height:54px;line-height:46px;
+font:700 22px "Barlow Condensed",sans-serif;background:#fff;color:#111}
+.over .speed{color:var(--hot)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.stat{background:var(--card);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font:700 26px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{color:var(--mute);font-size:13px}
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:10px 0}
+.gps{font-size:14px;color:var(--mute)}.gps i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mute);margin-right:6px}
+.gps.ok i{background:var(--acc)}.gps.bad i{background:var(--hot)}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--hot);color:#fff;
+padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.card{background:var(--card);border-radius:14px;padding:14px 16px;margin:10px 0}
+.card summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.card summary::-webkit-details-marker{display:none}
+.score{font:700 30px "Barlow Condensed",sans-serif;white-space:nowrap}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-top:10px;font-size:15px}
+.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.kv dt{color:var(--mute)}
+.big{font:700 clamp(44px,14vw,64px) "Barlow Condensed",sans-serif}
+.empty{color:var(--mute);text-align:center;padding:40px 0}
+.note{font-size:14px;color:var(--mute)}
+textarea{width:100%;min-height:120px;font:13px ui-monospace,monospace;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1px solid var(--line);
+padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs a{display:grid;place-items:center;min-height:62px;color:var(--mute);text-decoration:none;font-weight:600;font-size:15px}
+nav.tabs a[aria-current=page]{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top"><h1>Mi Viaje Eléctrico</h1><small>JMC EV3 · 31,2 kWh</small></header>
+<main>
+<section id="v-viaje">
+  <div id="pre">
+    <h2>Nuevo viaje</h2>
+    <p class="lead">Completá cómo salís y arrancá. El GPS mide el resto.</p>
+    <label class="f" for="soc0">Batería al salir (%)</label>
+    <input id="soc0" type="number" inputmode="numeric" min="0" max="100" placeholder="Ej: 95">
+    <label class="f">Modo de manejo</label>
+    <div class="chips" data-k="mode"><button>Eco</button><button>Deportivo</button></div>
+    <label class="f">Regeneración</label>
+    <div class="chips" data-k="regen"><button>1</button><button>2</button><button>3</button></div>
+    <label class="f">Límite de velocidad para la alerta (km/h)</label>
+    <div class="chips" data-k="limit"><button>60</button><button>75</button><button>90</button><button>110</button></div>
+    <div class="row">
+      <div><label class="f" for="temp">Temperatura (°C)</label><input id="temp" type="number" inputmode="numeric" placeholder="Ej: 24"></div>
+      <div><label class="f" for="pax">Personas a bordo</label><select id="pax"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+    </div>
+    <label class="f">Aire acondicionado / calefacción</label>
+    <div class="chips" data-k="ac"><button>Apagado</button><button>Frío</button><button>Calor</button></div>
+    <label class="f">Carga extra (valijas, baca)</label>
+    <div class="chips" data-k="extra"><button>No</button><button>Sí</button></div>
+    <button class="pri" id="go">Iniciar viaje</button>
+    <p class="note" id="preMsg"></p>
+  </div>
+
+  <div id="drive" hidden>
+    <div class="bar"><span class="gps" id="gps"><i></i>Buscando GPS…</span><span class="note" id="combo"></span></div>
+    <div class="gauge" id="gauge">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="86" fill="none" stroke="var(--line)" stroke-width="12" stroke-dasharray="405 541" transform="rotate(135 100 100)" stroke-linecap="round"/>
+        <circle id="arc" cx="100" cy="100" r="86" fill="none" stroke="var(--acc)" stroke-width="12" stroke-dasharray="0 541" transform="rotate(135 100 100)" stroke-linecap="round"/>
+        <line id="tick" x1="100" y1="6" x2="100" y2="26" stroke="var(--hot)" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+      <div class="in"><div class="speed num" id="spd">0</div><div class="unit">km/h</div><div><span class="lim" id="limB">90</span></div></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sDist">0,0</b><span>km</span></div>
+      <div class="stat"><b id="sAvg">0</b><span>prom. km/h</span></div>
+      <div class="stat"><b id="sMax">0</b><span>máx. km/h</span></div>
+      <div class="stat"><b id="sTime">0:00</b><span>en movimiento</span></div>
+      <div class="stat"><b id="sAcc">0</b><span>aceler. bruscas</span></div>
+      <div class="stat"><b id="sBrk">0</b><span>frenadas bruscas</span></div>
+    </div>
+    <label class="f">Cambiar en marcha</label>
+    <div class="chips" data-k="mode" data-live><button>Eco</button><button>Deportivo</button></div>
+    <div class="chips" data-k="regen" data-live style="margin-top:8px"><button>1</button><button>2</button><button>3</button></div>
+    <div class="chips" data-k="limit" data-live style="margin-top:8px"><button>60</button><button>75</button><button>90</button><button>110</button></div>
+    <div class="row" style="margin-top:16px"><button id="pause">Pausar</button><button class="hot" id="stop">Terminar</button></div>
+  </div>
+
+  <div id="post" hidden>
+    <h2>Fin del viaje</h2>
+    <p class="lead" id="postLead"></p>
+    <label class="f" for="soc1">Batería al llegar (%)</label>
+    <input id="soc1" type="number" inputmode="numeric" min="0" max="100" placeholder="Ej: 71">
+    <label class="f" for="nota">Nota (opcional)</label>
+    <input id="nota" type="text" placeholder="Ej: Montevideo – Punta del Este, viento en contra">
+    <button class="pri" id="save">Guardar viaje</button>
+    <div class="row" style="margin-top:10px"><button class="ghost" id="resume">Seguir viajando</button><button class="ghost" id="discard">Descartar</button></div>
+  </div>
+
+  <div id="done" hidden></div>
+</section>
+
+<section id="v-historial" hidden>
+  <h2>Historial</h2>
+  <p class="lead" id="histLead"></p>
+  <div id="list"></div>
+  <h3 style="margin-top:26px">Exportar y respaldar</h3>
+  <div class="row" style="margin-top:10px"><button id="csv">Excel (CSV)</button><button id="bak">Respaldo</button></div>
+  <div id="expBox" hidden><p class="note" id="expMsg"></p><textarea id="expTxt" readonly></textarea><button id="copy" style="margin-top:8px;width:100%">Copiar</button></div>
+  <label class="f" for="imp">Restaurar respaldo (archivo .json)</label>
+  <input id="imp" type="file" accept=".json,application/json">
+</section>
+
+<section id="v-ajustes" hidden>
+  <h2>Configuración</h2>
+  <p class="lead">Los valores se guardan en este celular.</p>
+  <h3>Auto</h3>
+  <div class="row">
+    <div><label class="f" for="c-bat">Batería (kWh)</label><input id="c-bat" type="number" step="0.1" inputmode="decimal"></div>
+    <div><label class="f" for="c-auton">Autonomía oficial (km)</label><input id="c-auton" type="number" inputmode="numeric"></div>
+  </div>
+  <h3 style="margin-top:22px">Casa · UTE triple horario ($/kWh)</h3>
+  <div class="row">
+    <div><label class="f" for="c-valle">Valle 0–7 h</label><input id="c-valle" type="number" step="0.01" inputmode="decimal"></div>
+    <div><label class="f" for="c-llano">Llano</label><input id="c-llano" type="number" step="0.01" inputmode="decimal"></div>
+    <div><label class="f" for="c-punta">Punta</label><input id="c-punta" type="number" step="0.01" inputmode="decimal"></div>
+    <div><label class="f" for="c-pIni">Horario punta</label><select id="c-pIni"><option value="17">17 a 21</option><option value="18">18 a 22</option><option value="19">19 a 23</option></select></div>
+  </div>
+  <label class="f" for="c-efic">Eficiencia del cargador portátil (%)</label><input id="c-efic" type="number" inputmode="numeric">
+  <h3 style="margin-top:22px">Calle · UTE pública</h3>
+  <div class="row">
+    <div><label class="f" for="c-con">Conexión ($)</label><input id="c-con" type="number" step="0.1" inputmode="decimal"></div>
+    <div><label class="f" for="c-kwh">Precio por kWh ($)</label><input id="c-kwh" type="number" step="0.1" inputmode="decimal"></div>
+  </div>
+  <h3 style="margin-top:22px">Detección de manejo brusco</h3>
+  <select id="c-sens" style="margin-top:10px"><option value="baja">Poco sensible</option><option value="media">Normal</option><option value="alta">Muy sensible</option></select>
+  <p class="note">Precios de UTE 2026 con IVA. Revisalos en tu factura si cambian.</p>
+  <button class="ghost" id="reset" style="width:100%;margin-top:12px">Volver a los valores originales</button>
+</section>
+</main>
+
+<nav class="tabs"><a href="#viaje">Viaje</a><a href="#historial">Historial</a><a href="#ajustes">Configuración</a></nav>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const DEF={bat:31.2,auton:320,valle:2.98,llano:6.31,punta:14.68,pIni:18,efic:85,con:132.9,kwh:11.8,sens:'media'};
+const TH={baja:{a:3.5,b:4.5},media:{a:2.8,b:3.5},alta:{a:2.2,b:2.8}};
+const KEY='mve.v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(n,d=1)=>n==null||!isFinite(n)?'–':n.toLocaleString('es-UY',{minimumFractionDigits:d,maximumFractionDigits:d});
+let S={cfg:{...DEF},trips:[],cur:null,last:{mode:'Eco',regen:'2',limit:'90',ac:'Apagado',extra:'No'}};
+try{const j=JSON.parse(localStorage.getItem(KEY));if(j){S={...S,...j,cfg:{...DEF,...j.cfg}}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- navegación ---------- */
+const views=['viaje','historial','ajustes'];
+function route(){const h=location.hash.slice(1);const v=views.includes(h)?h:'viaje';
+  views.forEach(x=>$('v-'+x).hidden=x!==v);
+  document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
+  if(v==='historial')renderHist();if(v==='ajustes')fillCfg();}
+addEventListener('hashchange',route);
+
+/* ---------- chips ---------- */
+function setChips(k,val){document.querySelectorAll(`.chips[data-k="${k}"] button`).forEach(b=>b.setAttribute('aria-pressed',b.textContent===String(val)))}
+document.querySelectorAll('.chips').forEach(c=>c.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const k=c.dataset.k,v=b.textContent;
+  S.last[k]=v;setChips(k,v);
+  if(c.hasAttribute('data-live')&&S.cur){S.cur[k]=k==='limit'?+v:v;showCombo();save()}
+}));
+Object.entries(S.last).forEach(([k,v])=>setChips(k,v));
+
+/* ---------- sonido, vibración, pantalla ---------- */
+let ac=null,wake=null;
+function beep(){try{if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.18)}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+async function lockScreen(){try{wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.cur&&!S.cur.paused)lockScreen()});
+let tt=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+
+/* ---------- GPS ---------- */
+let watch=null,demo=null,last=null,lastEvt=0,lastBeep=0;
+function hav(a,b){const R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;
+  const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function gpsState(cls,txt){const g=$('gps');g.className='gps '+cls;g.innerHTML='<i></i>'+esc(txt)}
+function onPos(p){
+  const c=S.cur;if(!c||c.paused)return;
+  const acc=p.coords.accuracy;if(acc>35){gpsState('bad','Señal GPS débil ('+Math.round(acc)+' m)');return}
+  gpsState('ok','GPS ±'+Math.round(acc)+' m');
+  const pt={lat:p.coords.latitude,lon:p.coords.longitude,t:p.timestamp,v:p.coords.speed};
+  if(last){
+    const dt=(pt.t-last.t)/1000;if(dt<=0)return;
+    const d=hav(last,pt);if(pt.v==null||isNaN(pt.v))pt.v=d/dt;
+    if(pt.v>0.8){c.dist+=d;c.moving+=dt;const key=c.mode+' · R'+c.regen;c.segs[key]=(c.segs[key]||0)+d}
+    if(dt>=0.8&&dt<=4){const a=(pt.v-last.v)/dt,th=TH[S.cfg.sens]||TH.media,now=Date.now();
+      if(now-lastEvt>4000){if(a>th.a){c.acc++;lastEvt=now;toast('Aceleración brusca')}else if(a<-th.b){c.brk++;lastEvt=now;toast('Frenada brusca')}}}
+    const kmh=pt.v*3.6;
+    if(kmh>c.limit+2){c.over+=dt;if(Date.now()-lastBeep>3000){beep();lastBeep=Date.now()}}
+  }else if(pt.v==null)pt.v=0;
+  c.vmax=Math.max(c.vmax,pt.v*3.6);last=pt;live(pt.v*3.6);
+}
+function onErr(e){gpsState('bad',e.code===1?'Sin permiso de ubicación':'GPS no disponible');
+  if(e.code===1||!navigator.geolocation)offerDemo()}
+function offerDemo(){if(demo||!S.cur||$('demoBtn'))return;const b=document.createElement('button');b.id='demoBtn';b.textContent='Simular viaje (demo)';b.style.width='100%';
+  b.onclick=()=>{b.remove();startDemo()};$('drive').insertBefore(b,$('drive').children[1])}
+function startGps(){last=null;
+  if(!navigator.geolocation){onErr({code:2});return}
+  try{watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000})}catch(e){onErr({code:1})}}
+function stopGps(){if(watch!=null){try{navigator.geolocation.clearWatch(watch)}catch(e){}watch=null}if(demo){clearInterval(demo);demo=null}}
+function startDemo(){S.cur.demo=true;let lat=-34.9,lon=-56.16,v=0,t=Date.now(),target=60,k=0;
+  demo=setInterval(()=>{k++;if(k%15===0)target=[50,80,95,105,70,0][Math.floor(Math.random()*6)];
+    const step=(target/3.6-v);v=Math.max(0,v+Math.max(-4,Math.min(3.2,step*0.35+(Math.random()-.5))));
+    t+=1000;lon+=v/(111320*Math.cos(lat*Math.PI/180));
+    onPos({timestamp:t,coords:{latitude:lat,longitude:lon,accuracy:6,speed:v}})},1000)}
+
+/* ---------- pantalla en vivo ---------- */
+const mmss=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0'):m+':'+String(x).padStart(2,'0')};
+function showCombo(){const c=S.cur;$('combo').textContent=c.mode+' · Regen '+c.regen;$('limB').textContent=c.limit;
+  ['mode','regen','limit'].forEach(k=>setChips(k,c[k]));
+  const max=c.limit*1.4,ang=135+270*Math.min(1,c.limit/max);$('tick').setAttribute('transform',`rotate(${ang+90} 100 100)`)}
+function live(kmh){const c=S.cur;const max=c.limit*1.4,f=Math.min(1,kmh/max);
+  $('spd').textContent=Math.round(kmh);$('arc').setAttribute('stroke-dasharray',`${(405*f).toFixed(1)} 541`);
+  const over=kmh>c.limit+2;$('gauge').classList.toggle('over',over);$('arc').setAttribute('stroke',over?'var(--hot)':'var(--acc)');
+  $('sDist').textContent=nf(c.dist/1000);$('sAvg').textContent=c.moving?Math.round(c.dist/c.moving*3.6):0;
+  $('sMax').textContent=Math.round(c.vmax);$('sTime').textContent=mmss(c.moving);$('sAcc').textContent=c.acc;$('sBrk').textContent=c.brk;
+  if(Date.now()-(c._s||0)>10000){c._s=Date.now();save()}}
+
+function show(id){['pre','drive','post','done'].forEach(x=>$(x).hidden=x!==id);scrollTo(0,0)}
+
+$('go').onclick=()=>{
+  const soc=+$('soc0').value;if(!$('soc0').value||soc<1||soc>100){$('preMsg').textContent='Poné el % de batería con el que salís.';$('soc0').focus();return}
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  S.cur={id:Date.now(),start:Date.now(),soc0:soc,mode:S.last.mode,regen:S.last.regen,limit:+S.last.limit,temp:$('temp').value===''?null:+$('temp').value,
+    pax:+$('pax').value,ac:S.last.ac,extra:S.last.extra,dist:0,moving:0,vmax:0,acc:0,brk:0,over:0,segs:{},paused:false};
+  save();beginDrive();};
+function beginDrive(){show('drive');showCombo();live(0);lockScreen();startGps();$('pause').textContent=S.cur.paused?'Seguir':'Pausar'}
+$('pause').onclick=()=>{const c=S.cur;c.paused=!c.paused;last=null;$('pause').textContent=c.paused?'Seguir':'Pausar';
+  if(c.paused)gpsState('','En pausa');save()};
+$('stop').onclick=()=>{stopGps();try{wake&&wake.release()}catch(e){}const c=S.cur;
+  $('postLead').textContent=`${nf(c.dist/1000)} km en ${mmss(c.moving)}. Mirá el % del tablero y anotalo.`;show('post');save()};
+$('resume').onclick=()=>{beginDrive()};
+let discArm=false;$('discard').onclick=()=>{if(!discArm){discArm=true;$('discard').textContent='¿Seguro? Tocá de nuevo';setTimeout(()=>{discArm=false;$('discard').textContent='Descartar'},3000);return}
+  S.cur=null;save();discArm=false;$('discard').textContent='Descartar';show('pre')};
+
+/* ---------- cálculos ---------- */
+function calc(t){const cfg=S.cfg,km=t.dist/1000,used=t.soc0-t.soc1,kwh=used>0?used/100*cfg.bat:null;
+  const k100=kwh&&km>=1?kwh/km*100:null;
+  const per10=(t.acc+t.brk)/Math.max(km,1)*10,overPct=t.over/Math.max(t.moving,1)*100;
+  const score=Math.max(0,Math.min(100,Math.round(100-per10*8-overPct*.6)));
+  return{km,used,kwh,k100,auton:k100?cfg.bat/k100*100:null,avg:t.moving?t.dist/t.moving*3.6:0,overPct,score,
+    cCasa:kwh?kwh/(cfg.efic/100)*cfg.valle:null,cCalle:kwh?kwh*cfg.kwh:null}}
+const fecha=ts=>new Date(ts).toLocaleString('es-UY',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function detail(t,r){const segs=Object.entries(t.segs||{}).filter(([,m])=>m>50).map(([k,m])=>`<dt>${esc(k)}</dt><dd>${nf(m/1000)} km</dd>`).join('');
+  return `<dl class="kv">
+  <dt>Distancia</dt><dd>${nf(r.km)} km</dd><dt>Batería</dt><dd>${t.soc0}% → ${t.soc1}%</dd>
+  <dt>Energía usada</dt><dd>${nf(r.kwh)} kWh</dd><dt>Consumo</dt><dd>${nf(r.k100)} kWh/100 km</dd>
+  <dt>Autonomía con este manejo</dt><dd>${nf(r.auton,0)} km</dd>
+  <dt>Velocidad prom. / máx.</dt><dd>${Math.round(r.avg)} / ${Math.round(t.vmax)} km/h</dd>
+  <dt>Tiempo sobre ${t.limit} km/h</dt><dd>${nf(r.overPct,0)} %</dd>
+  <dt>Aceleraciones / frenadas bruscas</dt><dd>${t.acc} / ${t.brk}</dd>
+  ${segs}
+  <dt>Clima y carga</dt><dd>${t.temp==null?'–':t.temp+' °C'} · ${esc(t.ac)} · ${t.pax} pers.${t.extra==='Sí'?' · carga':''}</dd>
+  <dt>Costo si cargás en casa (valle)</dt><dd>$ ${nf(r.cCasa,0)}</dd><dt>Costo en cargador público (sin conexión)</dt><dd>$ ${nf(r.cCalle,0)}</dd>
+  </dl>${t.nota?`<p class="note">${esc(t.nota)}</p>`:''}${t.demo?'<p class="note">Viaje simulado (demo).</p>':''}`}
+
+$('save').onclick=()=>{const c=S.cur,soc=+$('soc1').value;
+  if($('soc1').value===''||soc<0||soc>100){$('soc1').focus();return}
+  c.soc1=soc;c.nota=$('nota').value.trim();c.end=Date.now();delete c._s;delete c.paused;
+  S.trips.unshift(c);S.cur=null;save();const r=calc(c);
+  $('done').innerHTML=`<h2>Viaje guardado</h2><p class="lead">Puntaje de manejo</p><div class="big">${r.score}<span class="unit"> / 100</span></div>${detail(c,r)}
+  <button class="pri" id="again">Nuevo viaje</button>`;
+  $('again').onclick=()=>{$('soc0').value=soc;show('pre')};
+  $('soc1').value='';$('nota').value='';show('done')};
+
+/* ---------- historial ---------- */
+function renderHist(){const T=S.trips;
+  if(!T.length){$('histLead').textContent='';$('list').innerHTML='<p class="empty">Todavía no hay viajes. Tu primer viaje aparece acá.</p>';return}
+  const R=T.map(calc),km=R.reduce((a,r)=>a+r.km,0),kw=R.reduce((a,r)=>a+(r.k100?r.kwh:0),0),kmk=R.reduce((a,r)=>a+(r.k100?r.km:0),0);
+  $('histLead').textContent=`${T.length} viajes · ${nf(km,0)} km · consumo medio ${kmk?nf(kw/kmk*100):'–'} kWh/100 km`;
+  $('list').innerHTML=T.map((t,i)=>{const r=R[i];return `<details class="card"><summary><div><h3>${esc(fecha(t.start))}</h3>
+    <span class="note">${nf(r.km)} km · ${nf(r.k100)} kWh/100 km · ${esc(t.mode)} R${esc(t.regen)}</span></div><span class="score">${r.score}</span></summary>
+    ${detail(t,r)}<button class="ghost" data-del="${i}" style="margin-top:10px;width:100%">Borrar viaje</button></details>`}).join('')}
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  if(b.dataset.arm){S.trips.splice(+b.dataset.del,1);save();renderHist()}else{b.dataset.arm=1;b.textContent='¿Seguro? Tocá de nuevo'}});
+
+function deliver(name,text,type){let ok=false;
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();ok=true}catch(e){}
+  $('expBox').hidden=false;$('expTxt').value=text;
+  $('expMsg').textContent=ok?`Se descargó ${name}. Si no aparece, copiá el texto de abajo.`:'Copiá el texto y pegalo en un archivo.'}
+$('csv').onclick=()=>{const h=['Fecha','Km','Bateria inicio %','Bateria fin %','kWh','kWh/100km','Autonomia km','Vel prom','Vel max','Limite','% sobre limite','Acel bruscas','Fren bruscas','Puntaje','Modo','Regen','Temp','A/C','Personas','Carga extra','Costo casa $','Costo calle $','Nota'];
+  const n=x=>x==null||!isFinite(x)?'':String(Math.round(x*100)/100).replace('.',',');
+  const rows=S.trips.map(t=>{const r=calc(t);return[new Date(t.start).toLocaleString('es-UY'),n(r.km),t.soc0,t.soc1,n(r.kwh),n(r.k100),n(r.auton),n(r.avg),n(t.vmax),t.limit,n(r.overPct),t.acc,t.brk,r.score,t.mode,t.regen,t.temp??'',t.ac,t.pax,t.extra,n(r.cCasa),n(r.cCalle),'"'+String(t.nota||'').replace(/"/g,'""')+'"'].join(';')});
+  deliver('mis-viajes.csv','﻿'+[h.join(';'),...rows].join('\n'),'text/csv')};
+$('bak').onclick=()=>deliver('respaldo-viaje-electrico.json',JSON.stringify({cfg:S.cfg,trips:S.trips}),'application/json');
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('expTxt').value);$('copy').textContent='Copiado'}catch(e){$('expTxt').select();$('copy').textContent='Seleccionado: copiá con el menú'}};
+$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());
+  if(!Array.isArray(j.trips))throw 0;const ids=new Set(S.trips.map(t=>t.id));const add=j.trips.filter(t=>t&&!ids.has(t.id));
+  S.trips=[...S.trips,...add].sort((a,b)=>b.start-a.start);if(j.cfg)S.cfg={...DEF,...j.cfg};save();renderHist();toast(add.length+' viajes restaurados')}catch(x){toast('Ese archivo no es un respaldo válido')}e.target.value=''};
+
+/* ---------- configuración ---------- */
+const CF={bat:'c-bat',auton:'c-auton',valle:'c-valle',llano:'c-llano',punta:'c-punta',pIni:'c-pIni',efic:'c-efic',con:'c-con',kwh:'c-kwh',sens:'c-sens'};
+function fillCfg(){Object.entries(CF).forEach(([k,id])=>$(id).value=S.cfg[k])}
+Object.entries(CF).forEach(([k,id])=>$(id).addEventListener('change',()=>{const v=$(id).value;
+  if(k==='sens'){S.cfg[k]=v}else{const n=parseFloat(v);if(isFinite(n)&&n>0)S.cfg[k]=n;else $(id).value=S.cfg[k]}save();toast('Guardado')}));
+let rArm=false;$('reset').onclick=()=>{if(!rArm){rArm=true;$('reset').textContent='¿Seguro? Tocá de nuevo';setTimeout(()=>{rArm=false;$('reset').textContent='Volver a los valores originales'},3000);return}
+  S.cfg={...DEF};save();fillCfg();rArm=false;$('reset').textContent='Volver a los valores originales';toast('Valores originales')};
+
+/* ---------- inicio ---------- */
+if(S.trips[0]&&S.trips[0].soc1!=null)$('soc0').placeholder='Último: '+S.trips[0].soc1+'%';
+route();
+if(S.cur){if(S.cur.soc1==null&&S.cur.dist>=0){S.cur.paused=true;beginDrive();gpsState('','Viaje recuperado: tocá Seguir')}}
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
